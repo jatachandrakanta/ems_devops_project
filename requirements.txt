@@ -4,3 +4,4 @@ asgiref==3.10.0
 sqlparse==0.5.3
 pytz==2025.1
 gunicorn
+psycopg[binary]
