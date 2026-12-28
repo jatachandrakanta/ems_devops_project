@@ -16,7 +16,13 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+DJANGO_ENV = os.environ.get("DJANGO_ENV", "local").lower()
+VALID_ENVIRONMENTS = ["local", "dev", "production"]
 
+if DJANGO_ENV not in VALID_ENVIRONMENTS:
+    raise ValueError(
+        f"Invalid DJANGO_ENV: {DJANGO_ENV}"
+    )
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
@@ -97,22 +103,23 @@ WSGI_APPLICATION = 'ems.wsgi.application'
 #     }
 # }
 
-if os.environ.get("DB_HOST"):
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ.get("DB_NAME", "ems_db"),
-            "USER": os.environ.get("DB_USER", "ems_user"),
-            "PASSWORD": os.environ.get("DB_PASSWORD"),
-            "HOST": os.environ.get("DB_HOST"),
-            "PORT": os.environ.get("DB_PORT", "5432"),
-        }
-    }
-else:
+if DJANGO_ENV == "local":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ["DB_NAME"],
+            "USER": os.environ["DB_USER"],
+            "PASSWORD": os.environ["DB_PASSWORD"],
+            "HOST": os.environ["DB_HOST"],
+            "PORT": os.environ.get("DB_PORT", "5432"),
         }
     }
 
@@ -160,14 +167,43 @@ LOGOUT_REDIRECT_URL = ''
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Production HTTPS security settings
-if not DEBUG:
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Security settings based on environment
 
-    CSRF_TRUSTED_ORIGINS = [
-        "https://emswebapplication.duckdns.org",
-    ]
+SECURE_SSL_REDIRECT = (
+    os.environ.get(
+        "DJANGO_SECURE_SSL_REDIRECT",
+        "False" if DEBUG else "True"
+    ).lower() == "true"
+)
 
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
-    SECURE_SSL_REDIRECT = True
-    SECURE_HSTS_SECONDS = 300
+SESSION_COOKIE_SECURE = (
+    os.environ.get(
+        "DJANGO_SESSION_COOKIE_SECURE",
+        "False" if DEBUG else "True"
+    ).lower() == "true"
+)
+
+CSRF_COOKIE_SECURE = (
+    os.environ.get(
+        "DJANGO_CSRF_COOKIE_SECURE",
+        "False" if DEBUG else "True"
+    ).lower() == "true"
+)
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "DJANGO_CSRF_TRUSTED_ORIGINS", ""
+    ).split(",")
+    if origin.strip()
+]
+
+SECURE_HSTS_SECONDS = int(
+    os.environ.get("DJANGO_SECURE_HSTS_SECONDS", "0")
+)
+
+if not DEBUG and SECURE_SSL_REDIRECT:
+    SECURE_PROXY_SSL_HEADER = (
+        "HTTP_X_FORWARDED_PROTO",
+        "https"
+    )

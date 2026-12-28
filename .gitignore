@@ -10,7 +10,8 @@ linux_venv_backup/
 .venv-main/
 # Environment Variables
 .env
-
+.env.*
+!.env.example
 # Local Database
 db.sqlite3
 
